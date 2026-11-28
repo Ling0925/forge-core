@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { createDispatcher } from "../dispatcher";
 import {
   type AgentEvent,
   type ApprovalRequest,
@@ -56,6 +57,9 @@ export function createWorkerController(
   options: {
     superAgent?:
       | (() => ReturnType<typeof createSuperAgent> | undefined)
+      | undefined;
+    dispatcher?:
+      | (() => ReturnType<typeof createDispatcher> | undefined)
       | undefined;
   } = {},
 ) {
@@ -334,6 +338,9 @@ export function createWorkerController(
     for (const approval of run.approvals.values()) approval.resolve?.(false);
     runs.delete(runId);
     emit({ kind: "event", data: { runId, event: terminal } });
+    if (!disposed) {
+      options.dispatcher?.()?.sessionSettled(run.input.sessionId);
+    }
     void service.inputQueue
       ?.finished(run.input.sessionId, terminal.status)
       .catch(() => undefined);
@@ -673,6 +680,16 @@ export function createWorkerController(
             );
           respond(request, await service.removeProject(request.input));
           break;
+        case "getDispatcherSession": {
+          const disp = options.dispatcher?.();
+          if (!disp)
+            throw new ForgeError(
+              "not_found",
+              "Dispatcher is unavailable on this host.",
+            );
+          respond(request, await disp.getOrCreateSession(request.workspace));
+          break;
+        }
         case "createSession":
           respond(request, await service.createSession(request.input));
           break;

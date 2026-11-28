@@ -39,6 +39,9 @@ const readonlyToolNames = new Set([
   "search_memory",
   "async_task", // Its own action gate denies stop/wake in readonly mode.
   "render_chart", // Pure spec validation; no files, commands or network.
+  "bot_list_projects",
+  "bot_list_sessions",
+  "bot_read_session",
 ]);
 
 /** Pure admission: no effects, budget mutation, event emission or persistence. */

@@ -398,6 +398,16 @@ export {
   pluginRecordSchema,
 } from "./plugins";
 export {
+  type DispatcherApprovalInfo,
+  dispatcherApprovalInfoSchema,
+  type DispatcherEvent,
+  dispatcherEventSchema,
+  type DispatcherNoticeKind,
+  dispatcherNoticeKindSchema,
+  type DispatcherNoticePayload,
+  dispatcherNoticePayloadSchema,
+} from "./dispatcher";
+export {
   type ContextFileSignature,
   type ContextFingerprint,
   type InstructionSource,

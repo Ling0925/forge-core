@@ -1,4 +1,5 @@
 import type {
+  DispatcherEvent,
   HarnessService,
   RpcRequest,
   RpcResponse,
@@ -21,6 +22,12 @@ export function createRuntimeHub(
           | undefined)
       | undefined;
     superAgentEvents?: (emit: (event: SuperAgentEvent) => void) => () => void;
+    dispatcher?:
+      | (() =>
+          | ReturnType<typeof import("../dispatcher").createDispatcher>
+          | undefined)
+      | undefined;
+    dispatcherEvents?: (emit: (event: DispatcherEvent) => void) => () => void;
   } = {},
 ): RuntimeHost {
   const listeners = new Set<(message: WorkerMessage) => void>();
@@ -58,9 +65,12 @@ export function createRuntimeHub(
       }
       publish(message);
     },
-    { superAgent: options.superAgent },
+    { superAgent: options.superAgent, dispatcher: options.dispatcher },
   );
   const unsubscribe = options.superAgentEvents?.((event) =>
+    publish({ kind: "event", data: event }),
+  );
+  const unsubscribeDispatcher = options.dispatcherEvents?.((event) =>
     publish({ kind: "event", data: event }),
   );
   const request = (
@@ -120,6 +130,7 @@ export function createRuntimeHub(
     if (closing) return closing;
     disposed = true;
     unsubscribe?.();
+    unsubscribeDispatcher?.();
     // The controller answers its own in-flight requests with a safe error while
     // it tears down; any request that raced past that point is settled here.
     closing = controller.dispose().finally(() => {
