@@ -110,6 +110,7 @@ export function validateChange(
       )) ||
     metadata.data.agentRole?.kind !== previous.agentRole?.kind ||
     metadata.data.agentRole?.ownerId !== previous.agentRole?.ownerId ||
+    metadata.data.projectId !== previous.projectId ||
     events.data.some((event) => event.sessionId !== previous.id)
   )
     invalid(persisted);

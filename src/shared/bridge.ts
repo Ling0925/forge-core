@@ -128,6 +128,10 @@ export function createTransportBridge(transport: BridgeTransport): ForgeBridge {
         ...(refresh === undefined ? {} : { refresh }),
       }),
     listSessions: () => request("listSessions"),
+    listProjects: () => request("listProjects"),
+    getProject: (projectId) => request("getProject", { projectId }),
+    saveProject: (input) => request("saveProject", { input }),
+    removeProject: (input) => request("removeProject", { input }),
     createSession: (input) => request("createSession", { input }),
     getSession: (sessionId) => request("getSession", { sessionId }),
     getSessionPage: (sessionId, page) =>

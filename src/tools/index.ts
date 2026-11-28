@@ -10,7 +10,7 @@ export {
   LspServerPool,
 } from "./lsp-pool";
 export { createMcpToolRegistry } from "./mcp";
-export { createMemoryToolRegistry } from "./memory";
+export { createMemoryToolRegistry, type MemoryToolScope } from "./memory";
 export { createPublishedFileTool } from "./published-files";
 export { createSkillTool } from "./skills";
 export { createWebToolRegistry } from "./web";

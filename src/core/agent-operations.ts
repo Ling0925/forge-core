@@ -587,6 +587,7 @@ export async function executeAgentOperation(
         {
           workspace: snapshot.workspace,
           originWorkspace: sessionOriginWorkspace(snapshot),
+          ...(snapshot.projectId ? { projectId: snapshot.projectId } : {}),
           title: parsed.task.slice(0, 256),
           model,
           ...(sourceId ? { providerSourceId: sourceId } : {}),

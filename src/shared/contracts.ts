@@ -148,6 +148,7 @@ export interface SessionStore {
     input: Readonly<{
       workspace: string;
       originWorkspace?: string;
+      projectId?: import("./projects").ProjectId;
       title: string;
       model: string;
       providerSourceId?: string;
@@ -218,6 +219,17 @@ export interface HarnessService {
     sourceId?: string,
   ): Promise<number | null>;
   listSessions(): Promise<readonly SessionSummary[]>;
+  /** Project administration with isolated memory and multi-folder workspaces. */
+  listProjects?(): Promise<readonly import("./projects").Project[]>;
+  getProject?(
+    id: import("./projects").ProjectId,
+  ): Promise<import("./projects").Project>;
+  saveProject?(
+    input: import("./projects").SaveProjectInput,
+  ): Promise<import("./projects").Project>;
+  removeProject?(
+    input: import("./projects").RemoveProjectInput,
+  ): Promise<import("./projects").Project>;
   createSession(input: CreateSessionInput): Promise<SessionSnapshot>;
   createSessionWithProfile(
     input: CreateProfileSessionInput,
@@ -371,6 +383,7 @@ export interface AgentRuntimeDependencies {
   ) => Promise<{
     readonly tools: LocalToolRegistry;
     readonly instructions: string;
+    readonly project?: AgentRuntimeDependencies["project"];
     readonly provider?: ModelProvider;
     readonly providerSourceId?: string;
   }>;
@@ -380,6 +393,12 @@ export interface AgentRuntimeDependencies {
     work: Promise<SessionSnapshot>,
   ) => void;
   readonly projectInstructions?: string;
+  readonly project?: Readonly<{
+    readonly id: import("./projects").ProjectId;
+    readonly name: string;
+    readonly primaryWorkspace: string;
+    readonly additionalFolders: readonly string[];
+  }>;
   /** Trusted host support for explicitly requested Harness² preflight runs. */
   readonly harnessAdaptation?: HarnessAdaptationHost;
   readonly now?: () => string;

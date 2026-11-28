@@ -268,6 +268,7 @@ export const createAgentRuntime = (
           permission,
           mode: input.mode,
           projectInstructions: deps.projectInstructions,
+          ...(deps.project ? { project: deps.project } : {}),
           toolNames,
           canDelegate: run.canDelegate,
         });

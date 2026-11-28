@@ -20,6 +20,7 @@ const IGNORED_DIRECTORY_NAMES = new Set([".git", ".build", ".cache", ".vite"]);
 
 export interface WorkspaceFileOptions {
   readonly protectedRoots?: readonly string[];
+  readonly additionalRoots?: readonly string[];
   readonly redactValues?: readonly string[];
 }
 
@@ -54,15 +55,19 @@ export async function listWorkspaceDirectory(
   const guard = await createWorkspacePathGuard(
     workspace,
     options.protectedRoots,
+    options.additionalRoots,
   );
   const target = await guard.resolveRead(normalizedInput);
-  const safeRelative = relative(guard.root, target) || ".";
+  const matchedRoot = guard.rootFor(target) ?? guard.root;
+  const isPrimary = matchedRoot === guard.root;
+  const localRelative = relative(matchedRoot, target) || ".";
   if (
-    isSensitivePath(safeRelative) ||
-    secrets.some((secret) => safeRelative.includes(secret))
+    isSensitivePath(localRelative) ||
+    secrets.some((secret) => target.includes(secret))
   ) {
     throw new ForgeError("tool", "不允许访问敏感路径。");
   }
+  const safeRelative = isPrimary ? localRelative : target;
   const targetInfo = await lstat(target);
   if (!targetInfo.isDirectory() || targetInfo.isSymbolicLink()) {
     throw new ForgeError("tool", "目标路径不是有效目录。");
@@ -96,7 +101,9 @@ export async function listWorkspaceDirectory(
     if (!childInfo.isDirectory() && !childInfo.isFile()) {
       continue;
     }
-    const childRelative = relative(guard.root, childPath) || item.name;
+    const childRelative = isPrimary
+      ? relative(guard.root, childPath) || item.name
+      : childPath;
     collected.push({
       name: item.name,
       path: childRelative,
@@ -117,11 +124,16 @@ export async function listWorkspaceDirectory(
     truncated = true;
   }
   const entries = collected.slice(0, MAX_DIRECTORY_ENTRIES);
-  const rawParent = safeRelative === "." ? null : dirname(safeRelative);
+  const rawParent =
+    localRelative === "."
+      ? null
+      : isPrimary
+        ? dirname(localRelative)
+        : dirname(target);
   const parentPath = rawParent === "" ? "." : rawParent;
 
   return {
-    workspace: guard.root,
+    workspace: matchedRoot,
     path: safeRelative,
     parentPath,
     entries,
@@ -142,16 +154,20 @@ export async function readWorkspaceFilePreview(
   const guard = await createWorkspacePathGuard(
     workspace,
     options.protectedRoots,
+    options.additionalRoots,
   );
   const target = await guard.resolveRead(normalizedInput);
-  const safeRelative = relative(guard.root, target) || ".";
+  const matchedRoot = guard.rootFor(target) ?? guard.root;
+  const isPrimary = matchedRoot === guard.root;
+  const localRelative = relative(matchedRoot, target) || ".";
   if (
-    safeRelative === "." ||
-    isSensitivePath(safeRelative) ||
-    secrets.some((secret) => safeRelative.includes(secret))
+    localRelative === "." ||
+    isSensitivePath(localRelative) ||
+    secrets.some((secret) => target.includes(secret))
   ) {
     throw new ForgeError("tool", "不允许读取敏感文件路径。");
   }
+  const safeRelative = isPrimary ? localRelative : target;
   const info = await lstat(target);
   if (!info.isFile() || info.isSymbolicLink()) {
     throw new ForgeError("tool", "目标路径不是普通文件。");

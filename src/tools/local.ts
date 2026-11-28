@@ -29,6 +29,7 @@ import {
 
 export interface LocalToolOptions {
   readonly protectedRoots?: readonly string[];
+  readonly additionalRoots?: readonly string[];
   readonly redactValues?: readonly string[];
   readonly checkpointStore?: CheckpointStore;
   /** Overrides the git inspection deadlines (see DEFAULT_GIT_*_TIMEOUT_MS). */
@@ -47,6 +48,7 @@ export async function createLocalToolRegistry(
   const guard = await createWorkspacePathGuard(
     workspace,
     options.protectedRoots,
+    options.additionalRoots,
   );
   const shutdown = new AbortController();
   const active = new Set<Promise<ToolResult>>();

@@ -52,6 +52,16 @@ import {
   pluginRecordSchema,
 } from "./plugins";
 import {
+  type Project,
+  type ProjectId,
+  type RemoveProjectInput,
+  type SaveProjectInput,
+  projectIdSchema,
+  projectSchema,
+  removeProjectInputSchema,
+  saveProjectInputSchema,
+} from "./projects";
+import {
   type PublishedFileResponse,
   publishedFileIdSchema,
   publishedFileResponseSchema,
@@ -470,6 +480,28 @@ export const rpcRequestSchema = z
       })
       .strict(),
     z.object({ ...requestBase, method: z.literal("listSessions") }).strict(),
+    z.object({ ...requestBase, method: z.literal("listProjects") }).strict(),
+    z
+      .object({
+        ...requestBase,
+        method: z.literal("getProject"),
+        projectId: projectIdSchema,
+      })
+      .strict(),
+    z
+      .object({
+        ...requestBase,
+        method: z.literal("saveProject"),
+        input: saveProjectInputSchema,
+      })
+      .strict(),
+    z
+      .object({
+        ...requestBase,
+        method: z.literal("removeProject"),
+        input: removeProjectInputSchema,
+      })
+      .strict(),
     z
       .object({
         ...requestBase,
@@ -765,6 +797,10 @@ export const rpcResponseSchema = z.union([
   success("listModels", z.array(z.string().min(1).max(256)).readonly()),
   success("modelAccess", modelAccessResultSchema),
   success("listSessions", z.array(sessionSummarySchema).readonly()),
+  success("listProjects", z.array(projectSchema).readonly()),
+  success("getProject", projectSchema),
+  success("saveProject", projectSchema),
+  success("removeProject", projectSchema),
   success("enqueueInput", queuedInputSchema),
   success("listInputs", inputQueueSnapshotSchema),
   success("cancelInput", z.boolean()),
@@ -840,6 +876,10 @@ export const rpcResponseSchema = z.union([
         "listModels",
         "modelAccess",
         "listSessions",
+        "listProjects",
+        "getProject",
+        "saveProject",
+        "removeProject",
         "enqueueInput",
         "listInputs",
         "cancelInput",
@@ -927,6 +967,10 @@ export interface ForgeBridge {
   listModels(sourceId?: string, refresh?: boolean): Promise<readonly string[]>;
   modelAccess?(input: ModelAccessRequest): Promise<ModelAccessResult>;
   listSessions(): Promise<readonly SessionSummary[]>;
+  listProjects?(): Promise<readonly Project[]>;
+  getProject?(projectId: ProjectId): Promise<Project>;
+  saveProject?(input: SaveProjectInput): Promise<Project>;
+  removeProject?(input: RemoveProjectInput): Promise<Project>;
   createSession(input: CreateSessionInput): Promise<SessionSnapshot>;
   getSession(sessionId: SessionId): Promise<SessionSnapshot>;
   /** Paged Web transcript read; absent on older bridges and CLI-only services. */

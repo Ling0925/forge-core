@@ -277,11 +277,16 @@ export const createHarnessRun = (deps: HarnessRunDeps) => {
         provider,
         tools,
         projectInstructions: built.instructions,
+        ...(built.project ? { project: built.project } : {}),
         ...(input.harness
           ? {
               harnessAdaptation: {
                 createProbeTools: () =>
-                  buildProbeTools(snapshot.workspace, config.apiKey),
+                  buildProbeTools(
+                    snapshot.workspace,
+                    config.apiKey,
+                    built.project?.additionalFolders,
+                  ),
                 redact: (text: string) =>
                   redactMemoryText(text, [config.apiKey, config.baseUrl]),
                 experiences: {

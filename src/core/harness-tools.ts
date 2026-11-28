@@ -9,6 +9,7 @@ import type {
   LocalToolRegistry,
   ModelProvider,
   Permission,
+  ProjectStore,
   PublicSettings,
   SessionId,
   SessionSnapshot,
@@ -16,7 +17,6 @@ import type {
 
 import {
   createCheckpointStore,
-  type openMemoryStore,
   type openPublishedFileStore,
   type openSessionStore,
   workspaceCheckpointDirectory,
@@ -24,6 +24,7 @@ import {
 
 import {
   type LspServerPool,
+  type MemoryToolScope,
   createAsyncTaskToolRegistry,
   createChartToolRegistry,
   createCombinedToolRegistry,
@@ -37,6 +38,7 @@ import {
 } from "../tools";
 
 import { createHarnessMemoryTools } from "./harness-memory-tools";
+import type { ProjectMemoryPool } from "./project-memory";
 
 /** Harness-owned state shared by every per-run tool registry. */
 export type HarnessToolDeps = {
@@ -44,7 +46,8 @@ export type HarnessToolDeps = {
   options: Pick<HarnessOptions, "toolFactory" | "sessionTools">;
   plugins: Awaited<ReturnType<typeof createPluginHost>>;
   publishedFiles: Awaited<ReturnType<typeof openPublishedFileStore>>;
-  memories: Awaited<ReturnType<typeof openMemoryStore>>;
+  projectMemories: ProjectMemoryPool;
+  projectStore: ProjectStore;
   store: Awaited<ReturnType<typeof openSessionStore>>;
   getAsyncTasks: () => Promise<AsyncTaskService>;
   asyncPermissions: Map<SessionId, { read: () => Permission; tasks: number }>;
@@ -71,12 +74,14 @@ const createDefaultTools = async (
     ReturnType<Awaited<ReturnType<typeof createPluginHost>>["createTools"]>
   >,
   transformCommandEnv: CommandEnvironmentTransform | undefined,
+  additionalRoots: readonly string[] = [],
 ): Promise<LocalToolRegistry> => {
   const registries: LocalToolRegistry[] = [extensions.registry];
   try {
     const local = await createLocalToolRegistry(workspace, {
       redactValues: [apiKey],
       protectedRoots: [stateDirectory],
+      ...(additionalRoots.length > 0 ? { additionalRoots } : {}),
       transformCommandEnv,
       ...(settings.gitInspectionTimeoutMs === undefined
         ? {}
@@ -114,7 +119,8 @@ export const createHarnessTools = (deps: HarnessToolDeps) => {
     options,
     plugins,
     publishedFiles,
-    memories,
+    projectMemories,
+    projectStore,
     store,
     getAsyncTasks,
     asyncPermissions,
@@ -137,6 +143,25 @@ export const createHarnessTools = (deps: HarnessToolDeps) => {
     let context: Awaited<ReturnType<typeof createProjectContext>> | undefined;
     let extensions: Awaited<ReturnType<typeof plugins.createTools>> | undefined;
     try {
+      const projectRecord = session?.projectId
+        ? await projectStore.find(session.projectId)
+        : undefined;
+      const additionalRoots = projectRecord?.additionalFolders ?? [];
+      const projectInfo = projectRecord
+        ? {
+            id: projectRecord.id,
+            name: projectRecord.name,
+            primaryWorkspace: projectRecord.primaryWorkspace,
+            additionalFolders: projectRecord.additionalFolders,
+          }
+        : session?.projectId
+          ? {
+              id: session.projectId,
+              name: session.projectId,
+              primaryWorkspace: workspace,
+              additionalFolders: [] as readonly string[],
+            }
+          : undefined;
       sessionTools = session ? options.sessionTools?.(session) : undefined;
       if (options.toolFactory) local = await options.toolFactory(workspace);
       else {
@@ -151,23 +176,40 @@ export const createHarnessTools = (deps: HarnessToolDeps) => {
           lspPool,
           extensions,
           sessionTools?.transformCommandEnv,
+          additionalRoots,
         );
       }
       context = await createProjectContext(workspace, {
         protectedRoots: [directory],
       });
       await context.refresh();
+      const sessionMemories = !options.toolFactory
+        ? await projectMemories.resolve(session?.projectId)
+        : undefined;
+      const memoryScope: MemoryToolScope = session?.projectId
+        ? {
+            kind: "project",
+            projectId: session.projectId,
+            ...(projectRecord ? { projectName: projectRecord.name } : {}),
+          }
+        : { kind: "global" };
       const combined = createCombinedToolRegistry(
         local,
         ...(sessionTools ? [sessionTools.registry] : []),
-        ...(!options.toolFactory
+        ...(!options.toolFactory && sessionMemories
           ? [
               await createPublishedFileTool(workspace, publishedFiles, {
                 protectedRoots: [directory],
                 redactValues: [apiKey],
               }),
               createHarnessMemoryTools(
-                { store, memories, getAsyncTasks, asyncPermissions },
+                {
+                  store,
+                  memories: sessionMemories,
+                  memoryScope,
+                  getAsyncTasks,
+                  asyncPermissions,
+                },
                 provider,
                 apiKey,
               ),
@@ -191,6 +233,7 @@ export const createHarnessTools = (deps: HarnessToolDeps) => {
       }
       let accessReleased = false;
       return {
+        ...(projectInfo ? { project: projectInfo } : {}),
         instructions: [
           context.getSystemContext(),
           extensions?.instructions,
@@ -240,6 +283,7 @@ export const createHarnessTools = (deps: HarnessToolDeps) => {
   const buildProbeTools = async (
     workspace: string,
     apiKey: string,
+    additionalRoots: readonly string[] = [],
   ): Promise<LocalToolRegistry> => {
     let local: LocalToolRegistry | undefined;
     let context: Awaited<ReturnType<typeof createProjectContext>> | undefined;
@@ -248,6 +292,7 @@ export const createHarnessTools = (deps: HarnessToolDeps) => {
         ? await options.toolFactory(workspace)
         : await createLocalToolRegistry(workspace, {
             protectedRoots: [directory],
+            ...(additionalRoots.length > 0 ? { additionalRoots } : {}),
             redactValues: [apiKey],
           });
       context = await createProjectContext(workspace, {

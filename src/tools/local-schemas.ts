@@ -230,6 +230,7 @@ export function argumentGuidance(name: string, error: z.ZodError): string {
 export const optionsSchema = z
   .object({
     protectedRoots: z.array(z.string()).readonly().optional(),
+    additionalRoots: z.array(z.string()).readonly().optional(),
     redactValues: z.array(z.string()).readonly().optional(),
     checkpointStore: z.custom<CheckpointStore>().optional(),
     gitTimeoutMs: z.number().int().positive().optional(),

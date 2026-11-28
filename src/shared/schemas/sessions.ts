@@ -3,6 +3,7 @@ import { advisorRequestSchema } from "../agent-coordination";
 import { agentProfileIdSchema, agentProfileSchema } from "../agent-profiles";
 import { harnessAdaptationOptionsSchema } from "../harness-adaptation";
 import { imageAttachmentsSchema } from "../images";
+import { projectIdSchema } from "../projects";
 import { permissionSchema, sessionIdSchema, timestampSchema } from "./base";
 import { fileChangeSchema } from "./changes";
 import {
@@ -34,6 +35,7 @@ const summaryFields = {
   title: sessionTitleSchema,
   workspace: z.string().min(1).max(4096),
   originWorkspace: z.string().min(1).max(4096).optional(),
+  projectId: projectIdSchema.optional(),
   model: settingsFields.model,
   createdAt: timestampSchema,
   providerSourceId: providerSourceIdSchema.optional(),
@@ -117,19 +119,24 @@ export const sessionSnapshotSchema = z
   .strict()
   .readonly();
 export type SessionSnapshot = z.infer<typeof sessionSnapshotSchema>;
-export const createSessionInputSchema = z
+const createSessionBaseSchema = z
   .object({
-    workspace: summaryFields.workspace,
+    workspace: summaryFields.workspace.optional(),
+    projectId: projectIdSchema.optional(),
     title: summaryFields.title.optional(),
     model: settingsFields.model.optional(),
     providerSourceId: providerSourceIdSchema.optional(),
     routeGroupId: z.string().min(1).optional(),
   })
-  .strict()
+  .strict();
+export const createSessionInputSchema = createSessionBaseSchema
+  .refine(
+    (input) => input.workspace !== undefined || input.projectId !== undefined,
+    "Either workspace or projectId is required.",
+  )
   .readonly();
 export type CreateSessionInput = z.infer<typeof createSessionInputSchema>;
-export const createProfileSessionInputSchema = createSessionInputSchema
-  .unwrap()
+export const createProfileSessionInputSchema = createSessionBaseSchema
   .omit({
     model: true,
     providerSourceId: true,
@@ -141,6 +148,10 @@ export const createProfileSessionInputSchema = createSessionInputSchema
     agentRole: agentRoleSchema.optional(),
   })
   .strict()
+  .refine(
+    (input) => input.workspace !== undefined || input.projectId !== undefined,
+    "Either workspace or projectId is required.",
+  )
   .readonly();
 export type CreateProfileSessionInput = z.infer<
   typeof createProfileSessionInputSchema

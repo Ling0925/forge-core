@@ -409,6 +409,23 @@ export {
   type SkillRecord,
 } from "./project-context";
 export {
+  MAX_PROJECT_ADDITIONAL_FOLDERS,
+  MAX_PROJECTS,
+  type Project,
+  projectFolderPathSchema,
+  type ProjectId,
+  projectIdSchema,
+  type ProjectInput,
+  projectInputSchema,
+  projectSchema,
+  projectsSchema,
+  type ProjectStore,
+  type RemoveProjectInput,
+  removeProjectInputSchema,
+  type SaveProjectInput,
+  saveProjectInputSchema,
+} from "./projects";
+export {
   collectPublishedFiles,
   PUBLISHED_FILE_MAX_BASE64_BYTES,
   PUBLISHED_FILE_MAX_BYTES,

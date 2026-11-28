@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, mkdir, open, rename, unlink } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import type { z } from "zod";
 import {
   type FileChange,
@@ -83,8 +83,8 @@ export function createLocalFiles({
     const path = await guard.resolveWrite(relativePath);
     const name = targetName(path);
     const parent = dirname(path);
-    const parentRelative = relative(guard.root, parent) || ".";
-    await guard.resolveRead(parentRelative);
+    const parentTarget = targetName(parent);
+    await guard.resolveRead(parentTarget);
     const parentStamp = await lstat(parent);
     let before: string | null = null;
     let beforeStamp: string | undefined;
@@ -125,7 +125,7 @@ export function createLocalFiles({
       await handle.sync();
       const written = await handle.stat();
       await handle.close();
-      await guard.resolveRead(parentRelative);
+      await guard.resolveRead(parentTarget);
       const currentParent = await lstat(parent);
       if (
         currentParent.dev !== parentStamp.dev ||
@@ -143,7 +143,7 @@ export function createLocalFiles({
       if (currentStamp !== beforeStamp)
         fail("File changed before commit; retry.");
       check(signal);
-      if (options.checkpointStore) {
+      if (options.checkpointStore && !isAbsolute(name)) {
         if (!sessionId || !toolCallId) fail("Checkpoint identity is required.");
         checkpoint = await options.checkpointStore.begin({
           path: name,
@@ -217,11 +217,18 @@ export function createLocalFiles({
       if (!(error instanceof WorkspacePathError) || error.code !== "MISSING")
         throw error;
     }
-    const parts = relativePath.split("/");
     let current = ".";
+    let parts = relativePath.split("/");
+    if (isAbsolute(relativePath)) {
+      const matchedRoot = guard.rootFor(relativePath);
+      if (!matchedRoot) throw new WorkspacePathError("OUTSIDE_WORKSPACE", null);
+      current = matchedRoot;
+      const tail = relativePath.slice(matchedRoot.length).replace(/^\/+/, "");
+      parts = tail.length === 0 ? [] : tail.split("/");
+    }
     for (const part of parts) {
       if (part === "" || part === ".") continue;
-      current = `${current}/${part}`;
+      current = current === "/" ? `/${part}` : `${current}/${part}`;
       check(signal);
       try {
         const existing = await guard.resolveRead(current);

@@ -9,12 +9,13 @@ import {
 
 import type { openMemoryStore, openSessionStore } from "../store";
 
-import { createMemoryToolRegistry } from "../tools";
+import { type MemoryToolScope, createMemoryToolRegistry } from "../tools";
 import { forgeMemory } from "./forge-memory";
 
 export type HarnessMemoryToolDeps = {
   store: Awaited<ReturnType<typeof openSessionStore>>;
   memories: Awaited<ReturnType<typeof openMemoryStore>>;
+  memoryScope?: MemoryToolScope;
   getAsyncTasks: () => Promise<AsyncTaskService>;
   /**
    * Only sessions which actually launch retained async receipts enter this map.
@@ -28,12 +29,19 @@ export type HarnessMemoryToolDeps = {
  * effective permission can only narrow while they are pending.
  */
 export const createHarnessMemoryTools = (
-  { store, memories, getAsyncTasks, asyncPermissions }: HarnessMemoryToolDeps,
+  {
+    store,
+    memories,
+    memoryScope,
+    getAsyncTasks,
+    asyncPermissions,
+  }: HarnessMemoryToolDeps,
   provider: ModelProvider,
   apiKey: string,
 ) =>
   createMemoryToolRegistry(memories, {
     redactValues: [apiKey],
+    ...(memoryScope ? { scope: memoryScope } : {}),
     forge: (input, toolContext) =>
       forgeMemory(input, {
         sessions: store,
