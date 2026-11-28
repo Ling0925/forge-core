@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { advisorRequestSchema } from "../agent-coordination";
+import { dispatcherNoticePayloadSchema } from "../dispatcher";
 import { harnessAdaptationProgressSchema } from "../harness-adaptation";
 import { providerAttemptSchema } from "../model-access";
 import { rootBudgetSnapshotSchema } from "../run-budget";
@@ -404,6 +405,13 @@ export const agentEventSchema = z
         removedMessages: z.number().int().nonnegative(),
         beforeChars: z.number().int().nonnegative(),
         afterChars: z.number().int().nonnegative(),
+      })
+      .strict(),
+    z
+      .object({
+        ...eventBase,
+        type: z.literal("dispatcher_notice"),
+        notice: dispatcherNoticePayloadSchema,
       })
       .strict(),
   ])

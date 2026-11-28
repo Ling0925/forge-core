@@ -24,7 +24,7 @@ export const contextSummarySchema = z
 export const sessionTitleSchema = z.string().trim().min(1).max(256);
 export const agentRoleSchema = z
   .object({
-    kind: z.enum(["router", "worker"]),
+    kind: z.enum(["router", "worker", "dispatcher"]),
     ownerId: z.string().min(1),
   })
   .strict()
@@ -43,6 +43,7 @@ const summaryFields = {
   updatedAt: timestampSchema,
   status: sessionStatusSchema,
   parentSessionId: sessionIdSchema.optional(),
+  dispatchedBySessionId: sessionIdSchema.optional(),
   agentProfileId: agentProfileIdSchema.optional(),
   agentProfileName: z.string().min(1).max(80).optional(),
   agentRole: agentRoleSchema.optional(),
@@ -127,6 +128,8 @@ const createSessionBaseSchema = z
     model: settingsFields.model.optional(),
     providerSourceId: providerSourceIdSchema.optional(),
     routeGroupId: z.string().min(1).optional(),
+    dispatcher: z.boolean().optional(),
+    dispatchedBySessionId: sessionIdSchema.optional(),
   })
   .strict();
 export const createSessionInputSchema = createSessionBaseSchema

@@ -23,6 +23,7 @@ import {
 export { projectContextDtoSchema } from "./project-context";
 export type { ProjectContextDto } from "./project-context";
 import { z } from "zod";
+import { dispatcherEventSchema } from "./dispatcher";
 import { hostStateSchema } from "./host";
 import type { HtmlPreviewResponse } from "./html-preview";
 import { type ImageAttachment, imageAttachmentsSchema } from "./images";
@@ -505,6 +506,13 @@ export const rpcRequestSchema = z
     z
       .object({
         ...requestBase,
+        method: z.literal("getDispatcherSession"),
+        workspace: z.string().min(1).max(4096).optional(),
+      })
+      .strict(),
+    z
+      .object({
+        ...requestBase,
         method: z.literal("createSession"),
         input: createSessionInputSchema,
       })
@@ -806,6 +814,7 @@ export const rpcResponseSchema = z.union([
   success("cancelInput", z.boolean()),
   success("pauseInputs", inputQueueSnapshotSchema),
   success("resumeInputs", inputQueueSnapshotSchema),
+  success("getDispatcherSession", sessionSnapshotSchema),
   success("createSession", sessionSnapshotSchema),
   success("getSession", sessionSnapshotSchema),
   success("getSessionPage", sessionPageSchema),
@@ -885,6 +894,7 @@ export const rpcResponseSchema = z.union([
         "cancelInput",
         "pauseInputs",
         "resumeInputs",
+        "getDispatcherSession",
         "createSession",
         "getSession",
         "getSessionPage",
@@ -932,7 +942,11 @@ export const runEventSchema = z
   .strict()
   .readonly();
 export type RunEvent = z.infer<typeof runEventSchema>;
-export const hostEventSchema = z.union([runEventSchema, superAgentEventSchema]);
+export const hostEventSchema = z.union([
+  runEventSchema,
+  superAgentEventSchema,
+  dispatcherEventSchema,
+]);
 export type HostEvent = z.infer<typeof hostEventSchema>;
 export const workerMessageSchema = z
   .discriminatedUnion("kind", [
@@ -971,6 +985,7 @@ export interface ForgeBridge {
   getProject?(projectId: ProjectId): Promise<Project>;
   saveProject?(input: SaveProjectInput): Promise<Project>;
   removeProject?(input: RemoveProjectInput): Promise<Project>;
+  getDispatcherSession?(workspace?: string): Promise<SessionSnapshot>;
   createSession(input: CreateSessionInput): Promise<SessionSnapshot>;
   getSession(sessionId: SessionId): Promise<SessionSnapshot>;
   /** Paged Web transcript read; absent on older bridges and CLI-only services. */

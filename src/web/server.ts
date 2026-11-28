@@ -730,6 +730,13 @@ export async function createWebHost(
             if (rpc.method === "browser") return rpc.input.sessionId;
             return "sessionId" in rpc ? rpc.sessionId : undefined;
           };
+          if (rpc.method === "getDispatcherSession") {
+            const targetWorkspace = rpc.workspace ?? workspace;
+            if (!(await inWorkspace(targetWorkspace)))
+              return json(response, 403, {
+                error: "This server is restricted to its launch workspace",
+              });
+          }
           if (rpc.method === "createSession") {
             const targetWorkspace =
               rpc.input.workspace ??
@@ -805,17 +812,19 @@ export async function createWebHost(
         // fence prompt. A page cannot clear it (strict schema drops nothing
         // here; the server overwrites) and the CLI never sets it.
         const forwarded: RpcRequest =
-          rpc.method === "startRun"
-            ? { ...rpc, input: { ...rpc.input, uiHost: "web" as const } }
-            : rpc.method === "enqueueInput"
-              ? {
-                  ...rpc,
-                  input: {
-                    ...rpc.input,
-                    input: { ...rpc.input.input, uiHost: "web" as const },
-                  },
-                }
-              : rpc;
+          rpc.method === "getDispatcherSession" && rpc.workspace === undefined
+            ? { ...rpc, workspace }
+            : rpc.method === "startRun"
+              ? { ...rpc, input: { ...rpc.input, uiHost: "web" as const } }
+              : rpc.method === "enqueueInput"
+                ? {
+                    ...rpc,
+                    input: {
+                      ...rpc.input,
+                      input: { ...rpc.input.input, uiHost: "web" as const },
+                    },
+                  }
+                : rpc;
         const result: RpcResponse =
           rpc.method === "getSession" && authorizedSnapshot
             ? {

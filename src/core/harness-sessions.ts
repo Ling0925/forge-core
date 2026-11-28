@@ -64,6 +64,9 @@ export async function createSessionWithProfile(
         ? { providerSourceId: selection.providerSourceId }
         : {}),
       ...(input.agentRole === undefined ? {} : { agentRole: input.agentRole }),
+      ...(input.dispatchedBySessionId
+        ? { dispatchedBySessionId: input.dispatchedBySessionId }
+        : {}),
       profile,
       permission: narrowestPermission(
         deps.settings.defaultPermission,

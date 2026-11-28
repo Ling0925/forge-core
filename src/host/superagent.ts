@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createHarness, resolveStateDirectory } from "../core";
+import { createDispatcher } from "../dispatcher";
 import {
+  type DispatcherEvent,
   ForgeError,
   type HarnessOptions,
   type PublicSettings,
@@ -132,18 +134,24 @@ export async function createHostRuntime(
         );
   }
   let engine: ReturnType<typeof createSuperAgent> | undefined;
+  let dispatcher: ReturnType<typeof createDispatcher> | undefined;
   const harness = await createHarness({
     ...options,
-    sessionTools: (session) => engine?.sessionTools(session),
+    sessionTools: (session) =>
+      engine?.sessionTools(session) ?? dispatcher?.sessionTools(session),
     canReadSession: (reader, target) =>
-      engine?.canReadSession(reader, target) ?? false,
+      (engine?.canReadSession(reader, target) ?? false) ||
+      (dispatcher?.canReadSession(reader) ?? false),
   });
   let store: Awaited<ReturnType<typeof openSuperAgentStore>> | undefined;
   let webhook: Awaited<ReturnType<typeof createGithubWebhook>> | undefined;
   let boardEvents: ReturnType<typeof subscribeBoardEvents> | undefined;
   let runtime: RuntimeHost;
+  let unsubscribeDispatcherObserver: (() => void) | undefined;
   const dispose = async () => {
     try {
+      unsubscribeDispatcherObserver?.();
+      await dispatcher?.flush();
       await boardEvents?.close();
       if (runtime) await runtime.dispose();
       else await harness.dispose();
@@ -153,6 +161,14 @@ export async function createHostRuntime(
   };
   try {
     const listeners = new Set<(event: SuperAgentEvent) => void>();
+    const dispatcherListeners = new Set<(event: DispatcherEvent) => void>();
+    dispatcher = createDispatcher({
+      harness,
+      runtime: () => runtime,
+      emit: (event) => {
+        for (const listener of dispatcherListeners) listener(event);
+      },
+    });
     const board = config?.board;
     const client =
       config && board
@@ -238,6 +254,16 @@ export async function createHostRuntime(
           listeners.delete(emit);
         };
       },
+      dispatcher: () => dispatcher,
+      dispatcherEvents: (emit) => {
+        dispatcherListeners.add(emit);
+        return () => {
+          dispatcherListeners.delete(emit);
+        };
+      },
+    });
+    unsubscribeDispatcherObserver = runtime.subscribe((message) => {
+      dispatcher?.onRuntimeMessage(message);
     });
     if (engine && store && config) {
       const source = createGithubSource({

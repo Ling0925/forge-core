@@ -76,7 +76,13 @@ export async function openSessionStore(
       }
     },
     async create(input) {
-      const { titleSource, agentRole, originWorkspace, ...creation } = input;
+      const {
+        titleSource,
+        agentRole,
+        dispatchedBySessionId,
+        originWorkspace,
+        ...creation
+      } = input;
       const parsed = createSessionInputSchema.safeParse(creation);
       if (
         !parsed.success ||
@@ -111,6 +117,7 @@ export async function openSessionStore(
           title: parsed.data.title,
           ...(titleSource ? { titleSource } : {}),
           ...(agentRole === undefined ? {} : { agentRole }),
+          ...(dispatchedBySessionId ? { dispatchedBySessionId } : {}),
           model: parsed.data.model,
           ...(parsed.data.providerSourceId
             ? { providerSourceId: parsed.data.providerSourceId }

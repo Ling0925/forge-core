@@ -629,7 +629,8 @@ export function createSuperAgent(deps: SuperAgentDeps) {
     },
     sessionTools(session: SessionSnapshot) {
       const role = session.agentRole;
-      if (!role) return undefined;
+      if (!role || (role.kind !== "router" && role.kind !== "worker"))
+        return undefined;
       const registry = createSuperAgentTools(role.kind, {
         read: ({ ids }) => read(session, ids),
         list: async () => ({

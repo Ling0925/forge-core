@@ -14,6 +14,7 @@ import {
   QueueAdmissionError,
   type SessionId,
   type SessionSnapshot,
+  agentEventSchema,
   browserRequestSchema,
   configureInputSchema,
   createSessionInputSchema,
@@ -383,6 +384,33 @@ export const createHarness = async (
           return { ...s, archived };
         });
       },
+      appendSessionEvent(id, event) {
+        return mutate(id, async (s) => {
+          const parsed = agentEventSchema.parse(event);
+          if (parsed.sessionId !== s.id)
+            throw new ForgeError(
+              "invalid_input",
+              "Event sessionId does not match target session.",
+            );
+          const stamped =
+            parsed.type === "dispatcher_notice" &&
+            parsed.notice.messageIndex === undefined
+              ? {
+                  ...parsed,
+                  notice: {
+                    ...parsed.notice,
+                    messageIndex: s.messages.length,
+                  },
+                }
+              : parsed;
+          const now = new Date().toISOString();
+          return {
+            ...s,
+            updatedAt: now > s.updatedAt ? now : s.updatedAt,
+            events: [...s.events, stamped],
+          };
+        });
+      },
       async getDiagnostics(id) {
         check();
         const s = await store.get(sessionIdSchema.parse(id));
@@ -598,8 +626,15 @@ export const createHarness = async (
         return store.create({
           workspace,
           ...(projectId ? { projectId } : {}),
-          title: input.title ?? "New session",
-          titleSource: input.title === undefined ? "default" : "user",
+          title: input.title ?? (input.dispatcher ? "Bot" : "New session"),
+          titleSource:
+            input.title === undefined && !input.dispatcher ? "default" : "user",
+          ...(input.dispatcher
+            ? { agentRole: { kind: "dispatcher" as const, ownerId: "local" } }
+            : {}),
+          ...(input.dispatchedBySessionId
+            ? { dispatchedBySessionId: input.dispatchedBySessionId }
+            : {}),
           model: settingsFields.model.parse(model),
           ...(providerSourceId ? { providerSourceId } : {}),
           ...(group ? { routeGroupId: group.id } : {}),

@@ -155,6 +155,7 @@ export interface SessionStore {
       routeGroupId?: string;
       titleSource?: "default" | "user";
       agentRole?: SessionSnapshot["agentRole"];
+      dispatchedBySessionId?: SessionId;
     }>,
   ): Promise<SessionSnapshot>;
   save(snapshot: SessionSnapshot): Promise<void>;
@@ -287,6 +288,10 @@ export interface HarnessService {
   forkSession(id: SessionId, boundary?: number): Promise<SessionSnapshot>;
   renameSession(id: SessionId, title: string): Promise<SessionSnapshot>;
   archiveSession(id: SessionId, archived: boolean): Promise<SessionSnapshot>;
+  appendSessionEvent?(
+    id: SessionId,
+    event: AgentEvent,
+  ): Promise<SessionSnapshot>;
   getUsageStats?(
     filter?: import("./ipc").UsageFilter,
   ): Promise<import("./ipc").UsageStatsDto>;

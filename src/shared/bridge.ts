@@ -132,6 +132,11 @@ export function createTransportBridge(transport: BridgeTransport): ForgeBridge {
     getProject: (projectId) => request("getProject", { projectId }),
     saveProject: (input) => request("saveProject", { input }),
     removeProject: (input) => request("removeProject", { input }),
+    getDispatcherSession: (workspace) =>
+      request(
+        "getDispatcherSession",
+        workspace === undefined ? {} : { workspace },
+      ),
     createSession: (input) => request("createSession", { input }),
     getSession: (sessionId) => request("getSession", { sessionId }),
     getSessionPage: (sessionId, page) =>
