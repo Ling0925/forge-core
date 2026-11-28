@@ -98,6 +98,10 @@
       "types": "./src/shared/project-context.ts",
       "import": "./dist/shared/project-context.js"
     },
+    "./shared/projects": {
+      "types": "./src/shared/projects.ts",
+      "import": "./dist/shared/projects.js"
+    },
     "./shared/build-info": {
       "types": "./src/shared/build-info.ts",
       "import": "./dist/shared/build-info.js"

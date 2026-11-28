@@ -422,6 +422,20 @@ export async function createWebHost(
       ? (response.result as SessionSnapshot)
       : undefined;
   };
+  const projectOf = async (
+    projectId: import("../shared").ProjectId,
+  ): Promise<import("../shared").Project | undefined> => {
+    const response = await runtime
+      .request({
+        id: randomUUID(),
+        method: "getProject",
+        projectId,
+      } as RpcRequest)
+      .catch(() => undefined);
+    return response?.ok && response.method === "getProject"
+      ? (response.result as import("../shared").Project)
+      : undefined;
+  };
   const inWorkspace = async (candidate: string): Promise<boolean> => {
     try {
       return (await realpath(resolve(candidate))) === workspace;
@@ -716,13 +730,33 @@ export async function createWebHost(
             if (rpc.method === "browser") return rpc.input.sessionId;
             return "sessionId" in rpc ? rpc.sessionId : undefined;
           };
+          if (rpc.method === "createSession") {
+            const targetWorkspace =
+              rpc.input.workspace ??
+              (rpc.input.projectId
+                ? (await projectOf(rpc.input.projectId))?.primaryWorkspace
+                : undefined);
+            if (!targetWorkspace || !(await inWorkspace(targetWorkspace)))
+              return json(response, 403, {
+                error: "This server is restricted to its launch workspace",
+              });
+          }
           if (
-            rpc.method === "createSession" &&
-            !(await inWorkspace(rpc.input.workspace))
+            rpc.method === "saveProject" &&
+            !(await inWorkspace(rpc.input.project.primaryWorkspace))
           )
             return json(response, 403, {
               error: "This server is restricted to its launch workspace",
             });
+          if (rpc.method === "getProject" || rpc.method === "removeProject") {
+            const projectId =
+              rpc.method === "getProject" ? rpc.projectId : rpc.input.projectId;
+            const project = await projectOf(projectId);
+            if (!project || !(await inWorkspace(project.primaryWorkspace)))
+              return json(response, 403, {
+                error: "Project belongs to another workspace",
+              });
+          }
           const id = sessionIdOf();
           if (id !== undefined) {
             const session = await snapshotOf(id);
@@ -840,6 +874,21 @@ export async function createWebHost(
           return json(response, 200, {
             ...result,
             result: result.result.filter((_session, index) => visible[index]),
+          });
+        }
+        if (
+          result.ok &&
+          result.method === "listProjects" &&
+          restrictWorkspace
+        ) {
+          const visible = await Promise.all(
+            result.result.map((project) =>
+              inWorkspace(project.primaryWorkspace),
+            ),
+          );
+          return json(response, 200, {
+            ...result,
+            result: result.result.filter((_project, index) => visible[index]),
           });
         }
         return json(response, 200, result);

@@ -84,6 +84,7 @@ export function createAgentSupervisor(options: SupervisorOptions) {
             ? { advisorParent: options.advisor.forChild(input.sessionId) }
             : {}),
           ...(context ? { projectInstructions: context.instructions } : {}),
+          ...(context?.project ? { project: context.project } : {}),
           ...(context?.provider ? { provider: context.provider } : {}),
         })
         .run(

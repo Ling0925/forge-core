@@ -641,6 +641,38 @@ export function createWorkerController(
         case "listSessions":
           respond(request, await service.listSessions());
           break;
+        case "listProjects":
+          if (!service.listProjects)
+            throw new ForgeError(
+              "not_found",
+              "Projects are unavailable on this host.",
+            );
+          respond(request, await service.listProjects());
+          break;
+        case "getProject":
+          if (!service.getProject)
+            throw new ForgeError(
+              "not_found",
+              "Projects are unavailable on this host.",
+            );
+          respond(request, await service.getProject(request.projectId));
+          break;
+        case "saveProject":
+          if (!service.saveProject)
+            throw new ForgeError(
+              "not_found",
+              "Projects are unavailable on this host.",
+            );
+          respond(request, await service.saveProject(request.input));
+          break;
+        case "removeProject":
+          if (!service.removeProject)
+            throw new ForgeError(
+              "not_found",
+              "Projects are unavailable on this host.",
+            );
+          respond(request, await service.removeProject(request.input));
+          break;
         case "createSession":
           respond(request, await service.createSession(request.input));
           break;

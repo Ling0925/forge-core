@@ -82,10 +82,17 @@ export function createLocalPolicy({
     cacheBytes = 0;
   }
   function targetName(path: string): string {
-    const name = relative(guard.root, path) || ".";
-    if (isSensitivePath(name) || containsKnown(name))
+    const matchedRoot = guard.rootFor(path);
+    if (!matchedRoot || matchedRoot === guard.root) {
+      const name = relative(guard.root, path) || ".";
+      if (isSensitivePath(name) || containsKnown(name))
+        fail("Sensitive paths are not permitted.");
+      return name;
+    }
+    const localRelative = relative(matchedRoot, path) || ".";
+    if (isSensitivePath(localRelative) || containsKnown(path))
       fail("Sensitive paths are not permitted.");
-    return name;
+    return path;
   }
   async function readTarget(
     path: string,

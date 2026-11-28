@@ -48,6 +48,14 @@ const definitions = [
 ];
 const reads = new Set(["get_memory", "search_memory"]);
 
+export type MemoryToolScope =
+  | Readonly<{ kind: "global" }>
+  | Readonly<{
+      kind: "project";
+      projectId: string;
+      projectName?: string;
+    }>;
+
 export function createMemoryToolRegistry(
   store: MemoryStore,
   options: {
@@ -61,8 +69,14 @@ export function createMemoryToolRegistry(
       context: ToolContext,
     ) => Promise<unknown>;
     readonly redactValues?: readonly string[];
+    readonly scope?: MemoryToolScope;
   },
 ): LocalToolRegistry {
+  const scope = options.scope ?? { kind: "global" as const };
+  const projectLabel =
+    scope.kind === "project"
+      ? `${JSON.stringify(scope.projectName ?? scope.projectId)} (${scope.projectId})`
+      : undefined;
   const shutdown = new AbortController();
   const active = new Set<Promise<ToolResult>>();
   const clean = (text: string) => redactMemoryText(text, options.redactValues);
@@ -183,7 +197,9 @@ export function createMemoryToolRegistry(
           );
         await authorize(
           name,
-          `${input.id === undefined ? "Create" : `Update ID ${input.id} in`} the global long-term memory database shared by all sessions in this FORGE_HOME.`,
+          scope.kind === "project"
+            ? `${input.id === undefined ? "Create" : `Update ID ${input.id} in`} the isolated long-term memory database for project ${projectLabel}.`
+            : `${input.id === undefined ? "Create" : `Update ID ${input.id} in`} the global long-term memory database shared by all sessions in this FORGE_HOME.`,
           context,
         );
         check(context, true);
@@ -200,7 +216,9 @@ export function createMemoryToolRegistry(
         const input = deleteMemorySchema.parse(raw);
         await authorize(
           name,
-          `Delete global long-term memory ID ${input.id}. Original conversations are retained.`,
+          scope.kind === "project"
+            ? `Delete long-term memory ID ${input.id} from project ${projectLabel}. Original conversations are retained.`
+            : `Delete global long-term memory ID ${input.id}. Original conversations are retained.`,
           context,
         );
         check(context, true);
@@ -212,7 +230,9 @@ export function createMemoryToolRegistry(
         const input = forgeMemorySchema.parse(raw);
         await authorize(
           name,
-          `Search ${input.scope} conversation scope (all includes other workspaces, archived and child sessions) and existing memories in this FORGE_HOME. Send matching excerpts to the current session's model. ${input.dry_run ? "Preview only; no memory writes." : "Atomically create/update global long-term memories."} Topic: ${input.query}`,
+          scope.kind === "project"
+            ? `Search ${input.scope} conversation scope within project ${projectLabel} and its isolated memories. Send matching excerpts to the current session's model. ${input.dry_run ? "Preview only; no memory writes." : "Atomically create/update project-scoped long-term memories."} Topic: ${input.query}`
+            : `Search ${input.scope} conversation scope (all includes other workspaces, archived and child sessions) and existing memories in this FORGE_HOME. Send matching excerpts to the current session's model. ${input.dry_run ? "Preview only; no memory writes." : "Atomically create/update global long-term memories."} Topic: ${input.query}`,
           context,
         );
         check(context, true);

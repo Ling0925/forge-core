@@ -78,7 +78,12 @@ export async function openSessionStore(
     async create(input) {
       const { titleSource, agentRole, originWorkspace, ...creation } = input;
       const parsed = createSessionInputSchema.safeParse(creation);
-      if (!parsed.success || !parsed.data.model || !parsed.data.title)
+      if (
+        !parsed.success ||
+        !parsed.data.model ||
+        !parsed.data.title ||
+        !parsed.data.workspace
+      )
         throw new ForgeError(
           "invalid_input",
           "Invalid session creation input.",
@@ -100,6 +105,9 @@ export async function openSessionStore(
           id: randomUUID(),
           workspace,
           originWorkspace: originWorkspace ?? workspace,
+          ...(parsed.data.projectId
+            ? { projectId: parsed.data.projectId }
+            : {}),
           title: parsed.data.title,
           ...(titleSource ? { titleSource } : {}),
           ...(agentRole === undefined ? {} : { agentRole }),

@@ -42,6 +42,10 @@ export {
   createProtectedRootMatcher,
 } from "./protected-roots";
 export {
+  openProjectStore,
+  projectMemoryDirectory,
+} from "./projects";
+export {
   openPublishedFileStore,
   type PublishedFileStore,
 } from "./published-files";

@@ -17,7 +17,10 @@ import {
   browserRequestSchema,
   configureInputSchema,
   createSessionInputSchema,
+  projectIdSchema,
+  removeProjectInputSchema,
   runInputSchema,
+  saveProjectInputSchema,
   sessionIdSchema,
   sessionTitleSchema,
   settingsFields,
@@ -27,6 +30,7 @@ import {
   openHarnessExperienceStore,
   openMemoryStore,
   openModelCatalogStore,
+  openProjectStore,
   openPublishedFileStore,
   openSessionStore,
   openSettingsStore,
@@ -55,6 +59,7 @@ import { createHarnessTitles } from "./harness-titles";
 import { createHarnessTools } from "./harness-tools";
 import { createModelAccessService } from "./model-access";
 import { createModelPricingService } from "./model-pricing";
+import { createProjectMemoryPool } from "./project-memory";
 import { openRunMemory } from "./run-memory";
 import { createSessionWriter } from "./session-writer";
 import { createStartupCleanup } from "./startup-cleanup";
@@ -85,6 +90,9 @@ export const createHarness = async (
     const runMemory = await openRunMemory(directory);
     const memories = await openMemoryStore(directory);
     startup.defer(() => memories.close());
+    const projectStore = await openProjectStore(directory);
+    const projectMemories = createProjectMemoryPool(directory, memories);
+    startup.defer(() => projectMemories.closeProjectStores());
     const toolHooksStore = await openToolHooksStore(directory);
     // Lazy: ordinary runs neither read nor create the adaptation library.
     let harnessExperiences:
@@ -138,7 +146,8 @@ export const createHarness = async (
       options,
       plugins,
       publishedFiles,
-      memories,
+      projectMemories,
+      projectStore,
       store,
       getAsyncTasks,
       asyncPermissions,
@@ -511,6 +520,27 @@ export const createHarness = async (
         check();
         return store.list();
       },
+      async listProjects() {
+        check();
+        return projectStore.list();
+      },
+      async getProject(id) {
+        check();
+        return projectStore.get(projectIdSchema.parse(id));
+      },
+      async saveProject(input) {
+        check();
+        return projectStore.save(saveProjectInputSchema.parse(input));
+      },
+      async removeProject(raw) {
+        check();
+        const input = removeProjectInputSchema.parse(raw);
+        const removed = await projectStore.remove(input);
+        if (input.deleteMemory)
+          await projectMemories.deleteProjectMemory(removed.id);
+        else await projectMemories.closeProject(removed.id);
+        return removed;
+      },
       async getUsageStats(filter) {
         check();
         return usageStatsService.getUsageStats(filter);
@@ -522,16 +552,28 @@ export const createHarness = async (
       async listWorkspaceEntries(id, path) {
         check();
         const session = await store.get(sessionIdSchema.parse(id));
+        const project = session.projectId
+          ? await projectStore.find(session.projectId)
+          : undefined;
         return listWorkspaceDirectory(session.workspace, path, {
           protectedRoots: [directory],
+          ...(project?.additionalFolders.length
+            ? { additionalRoots: project.additionalFolders }
+            : {}),
           redactValues: [...taskSecrets.keys()],
         });
       },
       async readWorkspaceFile(id, path) {
         check();
         const session = await store.get(sessionIdSchema.parse(id));
+        const project = session.projectId
+          ? await projectStore.find(session.projectId)
+          : undefined;
         return readWorkspaceFilePreview(session.workspace, path, {
           protectedRoots: [directory],
+          ...(project?.additionalFolders.length
+            ? { additionalRoots: project.additionalFolders }
+            : {}),
           redactValues: [...taskSecrets.keys()],
         });
       },
@@ -548,11 +590,14 @@ export const createHarness = async (
         check();
         const input = createSessionInputSchema.parse(raw);
         const settings = await settingsStore.getPublic();
-        const { workspace, model, providerSourceId, group } =
-          await resolveNewSession(settings, input);
+        const { workspace, projectId, model, providerSourceId, group } =
+          await resolveNewSession(settings, input, (id) =>
+            projectStore.get(id),
+          );
         check();
         return store.create({
           workspace,
+          ...(projectId ? { projectId } : {}),
           title: input.title ?? "New session",
           titleSource: input.title === undefined ? "default" : "user",
           model: settingsFields.model.parse(model),
@@ -565,7 +610,12 @@ export const createHarness = async (
         const settings = await settingsStore.getPublic();
         check();
         return createSessionWithProfile(
-          { store, settings, agentWorktrees },
+          {
+            store,
+            settings,
+            agentWorktrees,
+            getProject: (id) => projectStore.get(id),
+          },
           input,
           disposal.signal,
         );
@@ -621,7 +671,11 @@ export const createHarness = async (
               await inputQueue.dispose();
             } finally {
               try {
-                await memories.close();
+                try {
+                  await projectMemories.closeProjectStores();
+                } finally {
+                  await memories.close();
+                }
               } finally {
                 try {
                   await mcpDisposal;

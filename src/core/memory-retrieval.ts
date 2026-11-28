@@ -85,9 +85,12 @@ export async function retrieveMemoryEvidence(options: {
   };
   check();
   const listed = input.scope === "session" ? [current] : await sessions.list();
+  // Project sessions and global sessions are strictly partitioned so project
+  // memory never mixes with global memory or another project's history.
   const eligible = listed.filter(
     (session) =>
-      input.scope !== "workspace" || session.workspace === current.workspace,
+      session.projectId === current.projectId &&
+      (input.scope !== "workspace" || session.workspace === current.workspace),
   );
   // The running session may have more recent accepted messages than its last disk save.
   const ordered = [
